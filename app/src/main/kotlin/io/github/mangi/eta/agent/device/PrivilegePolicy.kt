@@ -29,9 +29,17 @@ internal object PrivilegePolicy {
         val prefs = preferences(context)
         prefs.edit().putString(METHOD, method.name).apply()
         mutableMethod.value = method
+        // method 变了必须重算 provider：PrivilegedApiAccess 的 state 是缓存的，
+        // 不刷新的话 useShell() 会一直读到旧的 NONE，命令就降级成本地执行。
         when (method) {
-            PrivilegeMethod.ROOT -> RootAccess.request(context)
-            PrivilegeMethod.SHIZUKU -> PrivilegedApiAccess.requestShizuku(context)
+            PrivilegeMethod.ROOT -> {
+                PrivilegedApiAccess.refresh(context)
+                RootAccess.request(context)
+            }
+            PrivilegeMethod.SHIZUKU -> {
+                PrivilegedApiAccess.refresh(context)
+                PrivilegedApiAccess.requestShizuku(context)
+            }
         }
     }
 

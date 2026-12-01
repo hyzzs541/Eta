@@ -49,8 +49,11 @@ internal class AppContainer(
     fun initialize() {
         TerminalRuntime.initialize(appContext)
         RootAccess.initialize(appContext)
-        PrivilegedApiAccess.initialize(appContext)
+        // PrivilegePolicy 必须先初始化：PrivilegedApiAccess.refresh() 依赖
+        // PrivilegePolicy.method 计算 provider，顺序反了会算成 NONE，
+        // 导致已选 Shizuku 也被判为未授权。
         PrivilegePolicy.initialize(appContext)
+        PrivilegedApiAccess.initialize(appContext)
         SettingsDataStore.init(appContext)
 
         val predictiveBackEnabled = runBlocking(Dispatchers.IO) {
