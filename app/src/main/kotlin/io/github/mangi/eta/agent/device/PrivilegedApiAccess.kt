@@ -277,9 +277,11 @@ internal fun privilegedProviderFor(
     fun startProcess(command: String, mergeStderr: Boolean = false): Process {
         val script = if (mergeStderr) "$command 2>&1" else command
         val arguments = arrayOf("/system/bin/sh", "-c", script)
-        return when (mutableState.value.provider) {
+        val provider = mutableState.value.provider
+        AndroidAgentLogger.info("privileged startProcess provider=$provider prefix=${command.take(40)}")
+        return when (provider) {
             PrivilegedApiProvider.SHIZUKU -> invokeShizukuProcess(arguments)
-            PrivilegedApiProvider.NONE -> error("privileged api is not granted")
+            PrivilegedApiProvider.NONE -> error("privileged api is not granted (provider=NONE)")
         }
     }
 
@@ -291,7 +293,13 @@ internal fun privilegedProviderFor(
             String::class.java,
         )
         method.isAccessible = true
-        return method.invoke(null, arguments, null, null) as Process
+        return runCatching { method.invoke(null, arguments, null, null) as Process }
+            .getOrElse { failure ->
+                AndroidAgentLogger.warn(
+                    "Shizuku.newProcess failed: ${failure.javaClass.simpleName}: ${failure.message?.take(200)}",
+                )
+                throw failure
+            }
     }
 
     private fun appContext(): Context? = context
