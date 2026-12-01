@@ -79,6 +79,15 @@
 -keep class io.github.mangi.eta.agent.device.IPrivilegedShellService { *; }
 -keep class io.github.mangi.eta.agent.device.IPrivilegedShellService$* { *; }
 
+# 授权方式选择链路的类名保持可读：崩溃栈、logcat 与字节码排查靠类名定位，
+# 这类状态机被 R8 改名后线上问题无法回溯。只保留类名与成员签名，不做抑制优化。
+-keepnames class io.github.mangi.eta.AppContainer
+-keepnames class io.github.mangi.eta.agent.device.PrivilegePolicy
+-keepnames class io.github.mangi.eta.agent.device.PrivilegeMethod
+-keepnames class io.github.mangi.eta.agent.device.PrivilegedApiAccess
+-keepnames class io.github.mangi.eta.agent.device.PrivilegedApiAccess$Result
+-keepnames class io.github.mangi.eta.agent.device.PrivilegedApiState
+
 # Shizuku.newProcess 是 private，交互式 shell 通过反射调用。
 -keepclassmembers class rikka.shizuku.Shizuku {
     private static rikka.shizuku.ShizukuRemoteProcess newProcess(java.lang.String[], java.lang.String[], java.lang.String);
