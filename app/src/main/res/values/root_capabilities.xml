@@ -76,4 +76,16 @@
     <string name="capability_workspace_empty_summary">Import files or generate them through terminal tasks</string>
     <string name="capability_workspace_file_export">%1$s · Tap to export</string>
     <string name="settings_tools_list">Tool list</string>
+    <string name="capability_privilege_method">Privilege Method</string>
+    <string name="capability_privilege_root">Root</string>
+    <string name="capability_privilege_shizuku">Shizuku</string>
+    <string name="capability_privilege_summary">Choose how Eta obtains elevated permissions</string>
+    <string name="capability_privilege_root_summary">Full root (uid 0), requires su</string>
+    <string name="capability_privilege_shizuku_summary">Shell UID via Shizuku, no root required</string>
+    <string name="capability_shizuku_checking">Checking Shizuku...</string>
+    <string name="capability_shizuku_granted">Shizuku authorized (shell UID)</string>
+    <string name="capability_shizuku_not_granted">Shizuku not authorized yet</string>
+    <string name="capability_shizuku_unavailable">Shizuku not installed or not running</string>
+    <string name="capability_shizuku_request">Authorize</string>
+    <string name="capability_shizuku_refresh">Recheck</string>
 </resources>

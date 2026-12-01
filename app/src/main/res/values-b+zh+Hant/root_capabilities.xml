@@ -75,4 +75,16 @@
     <string name="capability_workspace_empty_summary">匯入檔案，或透過終端任務產生檔案</string>
     <string name="capability_workspace_file_export">%1$s · 點按匯出</string>
     <string name="settings_tools_list">工具清單</string>
+    <string name="capability_privilege_method">授權方式</string>
+    <string name="capability_privilege_root">Root</string>
+    <string name="capability_privilege_shizuku">Shizuku</string>
+    <string name="capability_privilege_summary">選擇 Eta 取得高權限的方式</string>
+    <string name="capability_privilege_root_summary">完整 root（uid 0），需要 su</string>
+    <string name="capability_privilege_shizuku_summary">透過 Shizuku 使用 shell 身分，無需 root</string>
+    <string name="capability_shizuku_checking">正在檢查 Shizuku…</string>
+    <string name="capability_shizuku_granted">已取得 Shizuku 授權（shell 身分）</string>
+    <string name="capability_shizuku_not_granted">尚未取得 Shizuku 授權</string>
+    <string name="capability_shizuku_unavailable">未安裝或未啟動 Shizuku</string>
+    <string name="capability_shizuku_request">授權</string>
+    <string name="capability_shizuku_refresh">重新偵測</string>
 </resources>

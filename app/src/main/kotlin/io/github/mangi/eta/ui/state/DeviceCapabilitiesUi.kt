@@ -13,6 +13,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.libxposed.service.XposedService
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.device.PrivilegeMethod
+import io.github.mangi.eta.agent.device.PrivilegePolicy
+import io.github.mangi.eta.agent.device.PrivilegedApiAccess
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootAccessState
 import io.github.mangi.eta.agent.device.RootAccessStatus
@@ -22,6 +25,9 @@ import androidx.compose.runtime.setValue
 
 internal data class DeviceCapabilitiesUi(
     val root: RootAccessState,
+    val shizukuPresent: Boolean,
+    val shizukuGranted: Boolean,
+    val privilegeMethod: PrivilegeMethod,
     // 服务回调只反映 Binder 连接，不能用于判断管理器中的模块开关或 Hook 生效状态。
     val xposedConnected: Boolean,
     val tools: AgentToolCapabilities,
@@ -33,6 +39,8 @@ internal data class DeviceCapabilitiesUi(
 internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
     val context = LocalContext.current.applicationContext
     val root by RootAccess.state.collectAsStateWithLifecycle()
+    val shizuku by PrivilegedApiAccess.state.collectAsStateWithLifecycle()
+    val privilegeMethod by PrivilegePolicy.method.collectAsStateWithLifecycle()
     var xposedConnected by remember { mutableStateOf(EtaApp.serviceInstance != null) }
     var tools by remember { mutableStateOf(AgentToolCapabilities.capture(context)) }
     val owner = LocalLifecycleOwner.current
@@ -45,6 +53,7 @@ internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 RootAccess.refresh(context)
+                PrivilegedApiAccess.refresh(context)
                 tools = AgentToolCapabilities.capture(context)
             }
         }
@@ -55,7 +64,16 @@ internal fun rememberDeviceCapabilities(): DeviceCapabilitiesUi {
             owner.lifecycle.removeObserver(observer)
         }
     }
-    return DeviceCapabilitiesUi(root, xposedConnected, tools.copy(rootAvailable = root.isGranted))
+    return DeviceCapabilitiesUi(
+        root = root,
+        shizukuPresent = shizuku.shizukuPresent,
+        shizukuGranted = shizuku.shizukuGranted,
+        privilegeMethod = privilegeMethod,
+        xposedConnected = xposedConnected,
+        tools = tools.copy(
+            rootAvailable = root.isGranted || shizuku.isGranted,
+        ),
+    )
 }
 
 internal fun RootAccessState.description(context: Context): String = context.getString(

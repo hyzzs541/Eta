@@ -45,6 +45,9 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
+import io.github.mangi.eta.agent.device.PrivilegeMethod
+import io.github.mangi.eta.agent.device.PrivilegePolicy
+import io.github.mangi.eta.agent.device.PrivilegedApiAccess
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskEditorScreen
@@ -709,8 +712,16 @@ fun AgentAppRoot(
                             onAction = { action ->
                                 when (action) {
                                     AgentSystemEnhanceAction.NavigateBack -> popRoute()
-                                    AgentSystemEnhanceAction.RequestRoot -> { RootAccess.request(context) }
+                                    AgentSystemEnhanceAction.RequestRoot -> {
+                                        PrivilegePolicy.select(context, PrivilegeMethod.ROOT)
+                                    }
                                     AgentSystemEnhanceAction.RefreshRoot -> { RootAccess.refresh(context) }
+                                    AgentSystemEnhanceAction.RequestShizuku -> {
+                                        PrivilegePolicy.select(context, PrivilegeMethod.SHIZUKU)
+                                    }
+                                    AgentSystemEnhanceAction.RefreshShizuku -> {
+                                        PrivilegedApiAccess.refresh(context)
+                                    }
                                 }
                             },
                         )

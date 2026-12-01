@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.device.PrivilegeMethod
 import io.github.mangi.eta.ui.state.description
 import io.github.mangi.eta.ui.state.rememberDeviceCapabilities
 import io.github.mangi.eta.ui.components.ScaffoldPage
@@ -33,6 +34,23 @@ fun SystemEnhanceScreen(
             if (canRequestRoot) AgentSystemEnhanceAction.RequestRoot else AgentSystemEnhanceAction.RefreshRoot,
         )
     }
+    val canRequestShizuku = capabilities.shizukuPresent && !capabilities.shizukuGranted
+    val shizukuButtonText = stringResource(
+        if (canRequestShizuku) R.string.capability_shizuku_request else R.string.capability_shizuku_refresh,
+    )
+    val shizukuSummary = stringResource(
+        when {
+            !capabilities.shizukuPresent -> R.string.capability_shizuku_unavailable
+            capabilities.shizukuGranted -> R.string.capability_shizuku_granted
+            else -> R.string.capability_shizuku_not_granted
+        },
+    )
+    val onShizukuAction: () -> Unit = {
+        onAction(
+            if (canRequestShizuku) AgentSystemEnhanceAction.RequestShizuku
+            else AgentSystemEnhanceAction.RefreshShizuku,
+        )
+    }
 
     ScaffoldPage(
         title = stringResource(R.string.capability_enhancements),
@@ -56,6 +74,53 @@ fun SystemEnhanceScreen(
                             minHeight = 32.dp,
                             insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             onClick = onRootAction,
+                        )
+                    },
+                )
+                BasicComponent(
+                    title = stringResource(R.string.capability_privilege_shizuku),
+                    summary = shizukuSummary,
+                    endActions = {
+                        TextButton(
+                            text = shizukuButtonText,
+                            enabled = capabilities.shizukuPresent,
+                            minWidth = 0.dp,
+                            minHeight = 32.dp,
+                            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            onClick = onShizukuAction,
+                        )
+                    },
+                )
+                BasicComponent(
+                    title = stringResource(R.string.capability_privilege_method),
+                    summary = stringResource(
+                        if (capabilities.privilegeMethod == PrivilegeMethod.SHIZUKU) {
+                            R.string.capability_privilege_shizuku_summary
+                        } else {
+                            R.string.capability_privilege_root_summary
+                        },
+                    ),
+                    endActions = {
+                        TextButton(
+                            text = stringResource(
+                                if (capabilities.privilegeMethod == PrivilegeMethod.SHIZUKU) {
+                                    R.string.capability_privilege_root
+                                } else {
+                                    R.string.capability_privilege_shizuku
+                                },
+                            ),
+                            minWidth = 0.dp,
+                            minHeight = 32.dp,
+                            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            onClick = {
+                                onAction(
+                                    if (capabilities.privilegeMethod == PrivilegeMethod.SHIZUKU) {
+                                        AgentSystemEnhanceAction.RequestRoot
+                                    } else {
+                                        AgentSystemEnhanceAction.RequestShizuku
+                                    },
+                                )
+                            },
                         )
                     },
                 )
