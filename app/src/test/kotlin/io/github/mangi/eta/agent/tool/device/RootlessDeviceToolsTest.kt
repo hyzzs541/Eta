@@ -117,9 +117,10 @@ class RootlessDeviceToolsTest {
         }
     }
 
-    private fun rejectingRootExecutor() = BoundedRootCommandExecutor(NoOpLogger) {
-        error("普通实现不应尝试调用 Root")
-    }
+    private fun rejectingRootExecutor() = BoundedRootCommandExecutor(
+        logger = NoOpLogger,
+        rootAvailable = { error("普通实现不应尝试调用 Root") },
+    )
 
     private object NoOpLogger : AgentLogger {
         override fun debug(message: () -> String) = Unit
