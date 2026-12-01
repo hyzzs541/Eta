@@ -95,9 +95,13 @@ internal class AgentLocalTools(
     skillPackageInstaller: SkillPackageInstaller? = null,
     runAvailableSkillIds: Set<String> = emptySet(),
     pendingSkillConflict: PendingSkillConflictCapability? = null,
-    // 提权可用性包含 Root 与 Shizuku 两条路径；只判 RootAccess 会让 Shizuku
-    // 模式下所有 RootRequirement.REQUIRED 的工具被隐藏、identity 被收窄成 user。
-    private val rootAvailable: () -> Boolean = { RootAccess.isGranted || PrivilegePolicy.useShell() },
+    // 两个语义必须分开：
+    // rootAvailable —— 真 su 是否存在。ShellProcessSupervisor 用它决定走 su 还是
+    //   Shizuku 分支，混入 useShell() 会让 announceOwner 恒为 false，进而执行 su 挂死。
+    // privilegedAvailable —— 是否具备提权执行能力（Root 或 Shizuku）。用于工具可见性、
+    //   identity 枚举与 rootDenied 判定。
+    private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    private val privilegedAvailable: () -> Boolean = { RootAccess.isGranted || PrivilegePolicy.useShell() },
     private val virtualDisplayEnabled: () -> Boolean = {
         Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED)
     },
@@ -116,16 +120,25 @@ internal class AgentLocalTools(
     private var activeDisplayId: Int = Display.DEFAULT_DISPLAY
 
     private val browserSessionRef = lazy { browserSession ?: AgentBrowserSession() }
-    private val deviceController = RootShellDeviceController(logger, screenshotExcludedPackages, rootAvailable)
-    private val rootCommandExecutor = BoundedRootCommandExecutor(logger, rootAvailable = rootAvailable)
+    private val deviceController = RootShellDeviceController(
+        logger,
+        screenshotExcludedPackages,
+        rootAvailable,
+        privilegedAvailable,
+    )
+    private val rootCommandExecutor = BoundedRootCommandExecutor(
+        logger,
+        rootAvailable = rootAvailable,
+        shellAvailable = privilegedAvailable,
+    )
     private val structuredDeviceTools = AgentStructuredDeviceTools(
         context = context,
         logger = logger,
         root = rootCommandExecutor,
-        rootAvailable = rootAvailable,
+        rootAvailable = privilegedAvailable,
         foregroundAction = ::executeForegroundIntent,
     )
-    private val imageTools = AgentImageTools(context, rootCommandExecutor, rootAvailable, imageBudgetProvider)
+    private val imageTools = AgentImageTools(context, rootCommandExecutor, privilegedAvailable, imageBudgetProvider)
     private val webTools = AgentWebTools(
         transport = WebHttpTransport(AgentHttpClient.client),
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
@@ -141,6 +154,7 @@ internal class AgentLocalTools(
     private val terminalController = RootShellTerminalController(
         logger = logger,
         rootAvailable = rootAvailable,
+        privilegedAvailable = privilegedAvailable,
         executionContext = terminalExecutionContext,
         backgroundJobs = TerminalRuntime.backgroundJobs(context),
         detachedSupervisor = DetachedTaskSupervisor(
@@ -149,6 +163,7 @@ internal class AgentLocalTools(
             linuxRootfsPath = terminalExecutionContext.linuxRootfsPath,
             linuxSharedMountsProvider = { SharedFolderMounts.current() },
             rootAvailable = rootAvailable,
+            privilegedAvailable = privilegedAvailable,
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
     )
@@ -166,7 +181,7 @@ internal class AgentLocalTools(
     private val appLaunchTools = AppLaunchTools(
         logger = logger,
         requireContext = ::requireContext,
-        rootAvailable = rootAvailable,
+        rootAvailable = privilegedAvailable,
         virtualDisplayEnabled = virtualDisplayEnabled,
         lsposedAvailable = lsposedAvailable,
         activeDisplayId = { activeDisplayId },
@@ -214,7 +229,7 @@ internal class AgentLocalTools(
             if (closed.get()) throw AgentRunCancelledException()
             val args = JSONObject(toolCall.argumentsJson.ifBlank { "{}" })
             if (AgentToolRequirements.find(toolCall.name) != null &&
-                AgentToolRequirements.rootDenied(toolCall.name, args, rootAvailable())
+                AgentToolRequirements.rootDenied(toolCall.name, args, privilegedAvailable())
             ) {
                 return@runCatching textResult(errorResult("ROOT_REQUIRED", "此操作需要 Root 授权，本次未执行"))
             }

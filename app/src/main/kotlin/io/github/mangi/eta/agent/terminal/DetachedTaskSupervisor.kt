@@ -29,7 +29,9 @@ internal class DetachedTaskSupervisor(
     private val linuxRootfsPathProvider: ((TerminalEnvironment) -> String?)? = null,
     private val daemonDir: String = DEFAULT_DAEMON_DIR,
     private val linuxSharedMountsProvider: () -> List<SharedFolderMount> = { emptyList() },
+    // 这里是"能否以提权身份执行"，Root 与 Shizuku 都算。
     private val rootAvailable: () -> Boolean = { TerminalRuntime.rootAvailable },
+    private val privilegedAvailable: () -> Boolean = rootAvailable,
     private val oneShotSupervisor: ShellProcessSupervisor = ShellProcessSupervisor(rootAvailable = rootAvailable),
     private val acquireUserLease: (String, () -> Unit) -> Boolean = TerminalRuntime::acquireUserTask,
     private val releaseUserLease: (String) -> Unit = TerminalRuntime::releaseUserTask,
@@ -62,7 +64,7 @@ internal class DetachedTaskSupervisor(
         timeoutMs: Long = 0,
     ): DaemonStartResult {
         if (identity != "root" && identity != "user") return DaemonStartResult.Failed("INVALID_ARGUMENT", "执行身份无效")
-        if (identity == "root" && !rootAvailable()) return DaemonStartResult.Failed("ROOT_REQUIRED", "Root 授权不可用")
+        if (identity == "root" && !privilegedAvailable()) return DaemonStartResult.Failed("ROOT_REQUIRED", "提权授权不可用")
         if (identity == "user" && environment.isLinux && LinuxEnvironmentPaths.backendOf(rootfsPath(environment)) != LinuxExecutionBackend.PROOT) {
             return DaemonStartResult.Failed("LINUX_ENVIRONMENT_REQUIRES_ROOT", "所选 Linux 环境需要 Root")
         }
@@ -145,7 +147,7 @@ internal class DetachedTaskSupervisor(
         // 不同身份分组巡检：/proc/<pid>/environ 只有进程属主与 root 可读，用任务自身身份探测最稳。
         val aliveById = mutableMapOf<String, Boolean>()
         tasks.filter { it.completedAt == null }.groupBy { it.identity }.forEach { (identity, group) ->
-            if (identity == "root" && !rootAvailable()) return@forEach
+            if (identity == "root" && !privilegedAvailable()) return@forEach
             val probeScript = aliveCheckFunction() + "\n" + group.joinToString("\n") { task ->
                 "if eta_alive ${task.pid} ${shellQuote(ownerProof(task))}; " +
                     "then echo '${task.id} 1'; else echo '${task.id} 0'; fi"
@@ -186,7 +188,7 @@ internal class DetachedTaskSupervisor(
     fun readLogs(id: String, maxBytes: Int = MAX_LOG_READ_BYTES): DaemonLogsResult {
         val task = synchronized(RECORDS_LOCK) { loadTasksLocked() }.firstOrNull { it.id == id }
             ?: return DaemonLogsResult(ok = false, code = "TASK_NOT_FOUND", message = "未找到守护任务：$id")
-        if (task.identity == "root" && !rootAvailable()) return DaemonLogsResult(ok = false, code = "ROOT_REQUIRED", message = "Root 授权不可用")
+        if (task.identity == "root" && !privilegedAvailable()) return DaemonLogsResult(ok = false, code = "ROOT_REQUIRED", message = "提权授权不可用")
         val limit = maxBytes.coerceIn(1_024, MAX_LOG_READ_BYTES)
         val result = runOneShotShell(
             processSupervisor = oneShotSupervisor,
@@ -260,7 +262,7 @@ internal class DetachedTaskSupervisor(
     fun stopCommand(id: String, reason: String = "stopped"): Boolean {
         val task = findTask(id)?.takeIf { it.commandTask } ?: return false
         if (task.completedAt != null) return true
-        if (task.identity == "root" && !rootAvailable()) return false
+        if (task.identity == "root" && !privilegedAvailable()) return false
         COMMAND_PROCESSES[id]?.stopReason = reason
         if (!stopTaskProcess(task, removeFiles = false)) return false
         return completeCommand(id, null, reason) != null
@@ -310,7 +312,7 @@ internal class DetachedTaskSupervisor(
         val tasks = synchronized(RECORDS_LOCK) { loadTasksLocked() }
         val task = tasks.firstOrNull { it.id == id } ?: return false
         if (task.commandTask && task.completedAt == null) return stopCommand(id)
-        if (task.identity == "root" && !rootAvailable()) return false
+        if (task.identity == "root" && !privilegedAvailable()) return false
         if (!stopTaskProcess(task)) return false
         synchronized(RECORDS_LOCK) {
             saveTasksLocked(loadTasksLocked().filterNot { it.id == id })
