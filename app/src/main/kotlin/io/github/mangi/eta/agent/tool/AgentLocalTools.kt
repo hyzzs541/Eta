@@ -9,6 +9,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceControlUnavailableException
 import io.github.mangi.eta.agent.device.LocalNetworkPermission
 import io.github.mangi.eta.agent.device.PrivilegePolicy
+import io.github.mangi.eta.agent.device.PrivilegedApiAccess
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.media.ModelImageBudget
@@ -522,16 +523,24 @@ internal class AgentLocalTools(
         }
         if (closed.get()) return errorResult("CANCELLED", "已取消等待 Root 检测")
         val state = RootAccess.state.value
+        // Shizuku 授权同样能提权执行（shell UID），只看 su 会让模型误判为不可用，
+        // 后续命令全部降级成 user。
+        PrivilegedApiAccess.refresh(requireContext())
+        val shellReady = PrivilegePolicy.useShell()
+        val privilegedReady = state.isGranted || shellReady
         return JSONObject().put("ok", true).put("tool", "terminal").put("action", "check_root")
-            .put("root_available", state.isGranted).put("status", state.status.name.lowercase(Locale.ROOT))
+            .put("root_available", privilegedReady)
+            .put("privilege_available", privilegedReady)
+            .put("shizuku_shell_available", shellReady)
+            .put("status", if (shellReady && !state.isGranted) "shizuku" else state.status.name.lowercase(Locale.ROOT))
             .put("checking", state.isChecking).put("su_present", state.suPresent)
-            .put("uid", if (state.isGranted) 0 else JSONObject.NULL)
+            .put("uid", if (state.isGranted) 0 else if (shellReady) 2000 else JSONObject.NULL)
             .put(
                 "message",
-                if (state.isGranted) {
-                    "已确认 Root 授权；后续新命令默认使用 Root"
-                } else {
-                    "尚未确认 Root 授权；请根据 status 检查授权或检测结果，默认 user 不表示终端不支持 Root"
+                when {
+                    state.isGranted -> "已确认 Root 授权；后续新命令默认使用 Root"
+                    shellReady -> "已通过 Shizuku 获得 shell 身份（uid 2000），可提权执行；后续新命令默认使用该身份"
+                    else -> "尚未确认提权授权；请根据 status 检查 Root 或 Shizuku 授权，默认 user 不表示终端不支持提权"
                 },
             )
             .toString()

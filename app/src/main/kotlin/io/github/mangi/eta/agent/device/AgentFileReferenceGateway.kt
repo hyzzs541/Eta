@@ -23,6 +23,8 @@ internal class AgentFileReferenceGateway(
     private val importDocument: ((Uri) -> Resolution)? = null,
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
     private val executeRootCommand: (String) -> BoundedRootCommandExecutor.Result,
+    // 能否以提权身份读取（Root 或 Shizuku）。本地解析失败后靠它决定要不要走特权读。
+    private val privilegedAvailable: () -> Boolean = rootAvailable,
 ) {
     constructor(logger: AgentLogger) : this(
         executeRootCommand = { command ->
@@ -40,10 +42,12 @@ internal class AgentFileReferenceGateway(
         context: Context,
         logger: AgentLogger,
         rootAvailable: () -> Boolean = { RootAccess.isGranted },
+        privilegedAvailable: () -> Boolean = rootAvailable,
     ) : this(
         resolveDocumentPath = { uri -> queryLocalDocumentPath(context.applicationContext, uri) },
         importDocument = { uri -> importDocumentUri(context.applicationContext, uri) },
         rootAvailable = rootAvailable,
+        privilegedAvailable = privilegedAvailable,
         executeRootCommand = { command ->
             BoundedRootCommandExecutor(logger, rootAvailable).use { executor ->
                 executor.execute(
@@ -89,7 +93,7 @@ internal class AgentFileReferenceGateway(
             return Resolution.Failure(Error.InvalidPath)
         }
         val localResult = resolveAsApp(path, expectedKind)
-        if (localResult is Resolution.Success || !rootAvailable()) return localResult
+        if (localResult is Resolution.Success || !privilegedAvailable()) return localResult
         if (localResult is Resolution.Failure && localResult.error == Error.TypeMismatch) return localResult
         val result = executeRootCommand(validationCommand(path))
         if (!result.ok) {

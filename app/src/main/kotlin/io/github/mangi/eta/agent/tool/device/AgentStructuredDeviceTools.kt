@@ -47,6 +47,7 @@ internal class AgentStructuredDeviceTools(
     private val logger: AgentLogger,
     private val root: BoundedRootCommandExecutor,
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    private val privilegedAvailable: () -> Boolean = rootAvailable,
     private val colorOs: () -> Boolean = { AgentToolCapabilities.isColorOsDevice() },
     private val foregroundAction: (String, () -> JSONObject) -> JSONObject = { _, action -> action() },
 ) {
@@ -185,7 +186,7 @@ internal class AgentStructuredDeviceTools(
         val limit = args.optInt("limit", 10).coerceIn(1, 30)
         val query = args.optString("query").trim()
         val memoryResult =
-            if (!rootAvailable()) {
+            if (!privilegedAvailable()) {
                 JSONObject()
                     .put("ok", false)
                     .put("code", "ROOT_REQUIRED")
@@ -401,7 +402,7 @@ internal class AgentStructuredDeviceTools(
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val info = runCatching { wifi.connectionInfo }.getOrNull()
         val rootWifiStatus =
-            if (rootAvailable())
+            if (privilegedAvailable())
                 root
                     .execute("cmd wifi status", maxOutputBytes = 32 * 1024)
                     .takeIf { it.ok }
@@ -477,11 +478,11 @@ internal class AgentStructuredDeviceTools(
                 publicReadFailure = "SETTING_READ_FAILED"
                 null
             }
-        if (publicReadFailure != null && !rootAvailable()) {
+        if (publicReadFailure != null && !privilegedAvailable()) {
             return error(publicReadFailure, "系统不允许读取此设置，或设置服务暂不可用")
         }
         val rootValue =
-            if (publicValue == null && rootAvailable())
+            if (publicValue == null && privilegedAvailable())
                 root.execute(
                     "settings --user $userId get ${shellQuote(namespace)} ${shellQuote(key)}"
                 )
@@ -635,7 +636,7 @@ internal class AgentStructuredDeviceTools(
     private fun recentNotifications(args: JSONObject): String {
         val limit = args.optInt("limit", 10).coerceIn(1, 20)
         val packageFilter = args.optString("package_name").trim()
-        if (!rootAvailable()) return listenerNotifications(packageFilter, limit)
+        if (!privilegedAvailable()) return listenerNotifications(packageFilter, limit)
         val listed = root.execute("cmd notification list", maxOutputBytes = 256 * 1024)
         if (!listed.ok) return rootError(listed)
         val items = JSONArray()

@@ -79,9 +79,9 @@ internal object AgentPromptBuilder {
                     "或请求个性化建议时，应主动选择相册、日历、联系人、通话、短信、便签、录音、系统记忆、文件、通知和聊天图片等当前可用来源。" +
                     "面对宽泛问题，应从多个相关来源按时间和代表性取样后再归纳，不要拿到一条结果就停止；某个来源为空时继续尝试其他相关可用来源。" +
                     (if (rootAvailable) {
-                        "专用读取工具不存在或数据不足时，只要 Root Shell、文件或终端工具当前已公开，可以主动使用它们定位并只读检查相关应用私有文件与数据库；先识别路径、格式和 schema，再执行有界查询，不修改源数据。"
+                        "专用读取工具不存在或数据不足时，只要提权 Shell、文件或终端工具当前已公开，可以主动使用它们定位并只读检查相关应用私有文件与数据库；先识别路径、格式和 schema，再执行有界查询，不修改源数据。"
                     } else {
-                        "当前尚未确认可用的设备 Root 授权，只能使用本轮公开的工具与已确认授权的数据来源；这不代表设备不支持 Root。"
+                        "当前尚未确认可用的设备提权授权（Root 或 Shizuku），只能使用本轮公开的工具与已确认授权的数据来源；这不代表设备不支持提权。"
                     }) +
                     "结论必须说明实际证据与不确定性，不得编造未取得的数据。" +
                     "分析用户习惯或近况时，区分观察到的事实与推测，不根据零散记录断言用户的性格、动机或心理状态。" +
@@ -194,13 +194,13 @@ internal object AgentPromptBuilder {
 
     private fun rootInstructions(available: Boolean): String =
         (if (available) {
-            "Root 授权已确认，Android 命令与文件工具默认直接使用 Root，无需先以 user 尝试，也无需重复检测。"
+            "提权授权已确认（Root 或 Shizuku），Android 命令与文件工具默认直接使用该身份，无需先以 user 尝试，也无需重复检测。"
         } else {
-            "Root 授权尚未确认；这不代表设备不支持 Root。"
+            "提权授权尚未确认；这不代表设备不支持 Root 或 Shizuku。"
         }) +
-            "identity=user 是显式选择 Eta App 身份，不代表终端没有 Root 通道。" +
-            "用户说明已授权、授权状态发生变化或需要确认 Root 时，调用 terminal(action=check_root) 实际验证；" +
-            "它执行固定的 su -c 'id -u'，可能显示系统授权请求，结果会说明最近一次检测的状态。成功后的新命令默认使用 Root；既有会话与后台任务保持创建时的身份。" +
+            "identity=user 是显式选择 Eta App 身份，不代表终端没有提权通道。" +
+            "用户说明已授权、授权状态发生变化或需要确认提权时，调用 terminal(action=check_root) 实际验证；" +
+            "它会同时检查 Root 与 Shizuku，结果里的 privilege_available 为 true 即表示可提权执行（shizuku_shell_available 表示走的是 shell UID 2000）。成功后的新命令默认使用该身份；既有会话与后台任务保持创建时的身份。" +
             "不得根据 su 文件大小、是否为符号链接或 ro.build.type 推断 Root 真伪；结论以实际检测和工具结果为准。"
 
     private fun buildMemorySystemMessage(context: AgentMemoryContext, writable: Boolean): JSONObject? {

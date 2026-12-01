@@ -672,8 +672,10 @@ internal class RootShellTerminalController(
         else -> null
     }
 
+    // 默认身份取"提权可用性"而非"有无 su"：Shizuku 模式下也应默认用 root 身份，
+    // 否则模型不传 identity 时会落到 user，命令以 App UID 执行。
     private fun defaultIdentity(environment: TerminalEnvironment): String =
-        executionContext.identityFor(environment, rootAvailable())
+        executionContext.identityFor(environment, privilegedAvailable())
 
     private fun androidWorkspace(): String =
         executionContext.androidWorkspacePath

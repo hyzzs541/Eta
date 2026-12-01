@@ -18,6 +18,7 @@ internal class AgentImageTools(
     private val context: Context,
     private val root: BoundedRootCommandExecutor,
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    private val privilegedAvailable: () -> Boolean = rootAvailable,
     private val imageBudgetProvider: () -> ModelImageBudget = { ModelImageBudget.DEFAULT },
 ) {
     fun readImage(args: JSONObject): AgentModelClient.ToolResult {
@@ -51,7 +52,7 @@ internal class AgentImageTools(
         return try {
             val staged = copyAsApp(source, sourceKind, temporaryFile, cacheDir)
             if (!staged) {
-                if (!rootAvailable()) {
+                if (!privilegedAvailable()) {
                     return sensitive(error("IMAGE_ACCESS_DENIED", "Eta 无法读取此图片；请先通过文件选择器导入或授予读取权限"))
                 }
                 val copyAllowance = BoundedFileCopy.availableWriteAllowance(cacheDir)
