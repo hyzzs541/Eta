@@ -8,6 +8,7 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
 import io.github.mangi.eta.agent.device.AgentNotificationHistoryService
+import io.github.mangi.eta.agent.device.PrivilegePolicy
 import io.github.mangi.eta.agent.device.RootAccessState
 import io.github.mangi.eta.agent.device.RootAccess
 import java.util.Locale
@@ -79,8 +80,12 @@ internal data class AgentToolCapabilities(
 
         fun capture(context: Context): AgentToolCapabilities {
             val root = RootAccess.state.value
+            // rootAvailable 表示"具备提权执行能力"，包含 Root 与 Shizuku 两条路径。
+            // 只看 root.isGranted 会在 Shizuku 模式下把 identity 收窄为 user、
+            // 并隐藏所有 RootRequirement.REQUIRED 的工具，导致命令以 App UID 执行。
+            val privilegedReady = root.isGranted || PrivilegePolicy.useShell()
             return AgentToolCapabilities(
-                rootAvailable = root.isGranted,
+                rootAvailable = privilegedReady,
                 rootState = root,
                 lsposedAvailable = EtaApp.serviceInstance != null,
                 accessibilityAvailable = AgentAccessibilityService.isAvailable(),

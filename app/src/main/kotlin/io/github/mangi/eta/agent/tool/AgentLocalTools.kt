@@ -8,6 +8,7 @@ import io.github.mangi.eta.agent.context.PersonalSearchTools
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceControlUnavailableException
 import io.github.mangi.eta.agent.device.LocalNetworkPermission
+import io.github.mangi.eta.agent.device.PrivilegePolicy
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShellDeviceController
 import io.github.mangi.eta.agent.media.ModelImageBudget
@@ -94,7 +95,9 @@ internal class AgentLocalTools(
     skillPackageInstaller: SkillPackageInstaller? = null,
     runAvailableSkillIds: Set<String> = emptySet(),
     pendingSkillConflict: PendingSkillConflictCapability? = null,
-    private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    // 提权可用性包含 Root 与 Shizuku 两条路径；只判 RootAccess 会让 Shizuku
+    // 模式下所有 RootRequirement.REQUIRED 的工具被隐藏、identity 被收窄成 user。
+    private val rootAvailable: () -> Boolean = { RootAccess.isGranted || PrivilegePolicy.useShell() },
     private val virtualDisplayEnabled: () -> Boolean = {
         Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED)
     },
